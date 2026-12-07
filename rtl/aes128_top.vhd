@@ -1,10 +1,3 @@
--- AES-128 iterative encryption top module (10 clock cycles per block)
--- Project: CPRE 530, FPGA Based AES-128 Hardware Cryptography Accelerator
--- Algorithm reference: NIST FIPS 197 (updated 2023), sections 5.1 and 5.2.
--- This file implements the AES-128 *block cipher only*, not AES-GCM/TLS.
--- Compatible with VHDL-2008. Uses one round transformation per clock cycle.
--- This is a stand-alone accelerator core: an AXI wrapper is NOT included.
-
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -12,20 +5,19 @@ use ieee.numeric_std.all;
 entity aes128_top is
     port (
         clk        : in  std_logic;
-        rst        : in  std_logic;  -- active-high synchronous reset
-        start      : in  std_logic;  -- sample plaintext/key when idle
+        rst        : in  std_logic;
+        start      : in  std_logic;
         plaintext  : in  std_logic_vector(127 downto 0);
         key        : in  std_logic_vector(127 downto 0);
         ciphertext : out std_logic_vector(127 downto 0);
         busy       : out std_logic;
-        done       : out std_logic   -- one-clock pulse when output valid
+        done       : out std_logic 
     );
 end entity aes128_top;
 
 architecture rtl of aes128_top is
     subtype byte_t is std_logic_vector(7 downto 0);
     type sbox_t is array (0 to 255) of byte_t;
-    -- NIST AES forward substitution box.
     constant SBOX : sbox_t := (
         0 => x"63", 1 => x"7C", 2 => x"77", 3 => x"7B", 4 => x"F2", 5 => x"6B", 6 => x"6F", 7 => x"C5",
         8 => x"30", 9 => x"01", 10 => x"67", 11 => x"2B", 12 => x"FE", 13 => x"D7", 14 => x"AB", 15 => x"76",
@@ -61,8 +53,6 @@ architecture rtl of aes128_top is
         248 => x"41", 249 => x"99", 250 => x"2D", 251 => x"0F", 252 => x"B0", 253 => x"54", 254 => x"BB", 255 => x"16"
     );
 
-    -- Byte 0 is bits 127:120. AES state order is column-major:
-    -- byte index = 4 * column + row.
     function get_byte(s : std_logic_vector(127 downto 0); i : natural) return byte_t is
     begin
         return s(127 - 8*i downto 120 - 8*i);
@@ -128,9 +118,7 @@ architecture rtl of aes128_top is
             o(103-32*col downto 96-32*col) := b3;
         end loop;
         return o;
-    end function;
-
-    -- Given AES-128 round key r-1, derive key r (r = 1..10).
+    end function; 
     function next_round_key(k : std_logic_vector(127 downto 0);
                             r : integer) return std_logic_vector is
         variable w0,w1,w2,w3,t : std_logic_vector(31 downto 0);
@@ -140,7 +128,6 @@ architecture rtl of aes128_top is
         w1 := k(95 downto 64);
         w2 := k(63 downto 32);
         w3 := k(31 downto 0);
-        -- Constant-size round-constant lookup for FPGA synthesis.
         case r is
             when 1  => rcon := x"01";
             when 2  => rcon := x"02";
@@ -189,7 +176,6 @@ begin
                 busy_reg <= '0';
             elsif busy_reg = '0' then
                 if start = '1' then
-                    -- AES initial AddRoundKey (key 0).
                     state_reg <= plaintext xor key;
                     round_key_reg <= key;
                     round_idx <= 1;

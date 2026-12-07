@@ -14,8 +14,6 @@ int software_benchmark(void);
 #define AES_DONE     0x02U
 #define TIMEOUT      1000000U
 #define NUM_TESTS    1000U
-
-// Benchmark results (inspect in Vitis Expressions)
 volatile u32 tests_completed = 0;
 volatile u32 tests_passed = 0;
 volatile u32 tests_failed = 0;
@@ -48,7 +46,6 @@ const u32 expected[4] = {
     0xD8CDB780U, 0x70B4C55AU
 };
 
-// One complete ARM-to-FPGA encryption transaction
 static int aes_encrypt(u64 *elapsed_ticks)
 {
     XTime start_time, end_time;
@@ -57,7 +54,6 @@ static int aes_encrypt(u64 *elapsed_ticks)
 
     XTime_GetTime(&start_time);
 
-    // Write 128-bit plaintext and key
     for (int i = 0; i < 4; i++) {
         Xil_Out32(AES_BASE + AES_PT0 + 4U*i,
                   plaintext[i]);
@@ -66,10 +62,7 @@ static int aes_encrypt(u64 *elapsed_ticks)
                   key[i]);
     }
 
-    // Start AES encryption
     Xil_Out32(AES_BASE + AES_CTRL, 1U);
-
-    // Poll completion status
     status = 0;
     for (count = 0; count < TIMEOUT; count++) {
         status = Xil_In32(AES_BASE + AES_CTRL);
@@ -84,8 +77,6 @@ static int aes_encrypt(u64 *elapsed_ticks)
         *elapsed_ticks = end_time - start_time;
         return -1;
     }
-
-    // Read 128-bit ciphertext
     for (int i = 0; i < 4; i++) {
         ciphertext[i] =
             Xil_In32(AES_BASE + AES_CT0 + 4U*i);
@@ -93,8 +84,6 @@ static int aes_encrypt(u64 *elapsed_ticks)
 
     XTime_GetTime(&end_time);
     *elapsed_ticks = end_time - start_time;
-
-    // Verify ciphertext outside timed region
     for (int i = 0; i < 4; i++) {
         if (ciphertext[i] != expected[i]) {
             correct = 0;
@@ -108,8 +97,6 @@ int main(void)
 {
     u64 ticks;
     int result;
-
-    // Warm-up transaction (not counted)
     result = aes_encrypt(&ticks);
 
     if (result != 1) {
@@ -119,11 +106,8 @@ int main(void)
         }
 
         while (1) {
-            // Warm-up failed
         }
     }
-
-    // Run 1,000 encryption tests
     for (u32 i = 0; i < NUM_TESTS; i++) {
 
         result = aes_encrypt(&ticks);
@@ -150,8 +134,6 @@ int main(void)
             max_ticks = ticks;
         }
     }
-
-    // Convert timer ticks to microseconds
     if (tests_completed > 0) {
         avg_us =
             ((double)total_ticks * 1000000.0) /
@@ -173,7 +155,6 @@ int main(void)
 
     software_benchmark();
      while (1) {
-        // Set breakpoint here
 
     }
 
